@@ -1,5 +1,16 @@
 require("dotenv").config();
 
+const fs = require("node:fs");
+const path = require("node:path");
+const settingsPath = path.join(__dirname, "database", "server-settings.json");
+function getServerSettings(guildId) {
+  try { return JSON.parse(fs.readFileSync(settingsPath, "utf8"))[guildId] || {}; }
+  catch { return {}; }
+}
+function isCommandDisabled(guildId, commandName) {
+  return getServerSettings(guildId).disabledCommands?.includes(commandName) || false;
+}
+
 const {
   Client,
   GatewayIntentBits,
@@ -59,7 +70,7 @@ async function start() {
   );
 
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
   });
 
   client.commands = new Collection(
@@ -86,6 +97,10 @@ async function start() {
       });
     }
 
+    if (isCommandDisabled(interaction.guildId, interaction.commandName) && !interaction.memberPermissions?.has("Administrator")) {
+      return interaction.reply({ content: "That command is disabled in this server.", ephemeral: true });
+    }
+
     try {
       await command.execute(interaction, client);
     } catch (error) {
@@ -108,6 +123,38 @@ async function start() {
     runPrefixCommand(message, client).catch(error => {
       console.error("[Prefix command handler]", error);
     });
+  });
+
+  client.on("guildMemberAdd", async member => {
+    const settings = getServerSettings(member.guild.id);
+    if (settings.autoRoleId) {
+      const role = await member.guild.roles.fetch(settings.autoRoleId).catch(() => null);
+      if (role && role.editable) await member.roles.add(role).catch(error => console.error("[Auto-role]", error));
+    }
+    if (settings.welcome?.enabled && settings.welcome.channelId) {
+      const channel = await member.guild.channels.fetch(settings.welcome.channelId).catch(() => null);
+      if (channel?.isTextBased()) {
+        const message = (settings.welcome.message || "Welcome {user} to {server}!")
+          .replaceAll("{user}", "<@" + member.id + ">")
+          .replaceAll("{server}", member.guild.name);
+        await channel.send({ content: message }).catch(error => console.error("[Welcome message]", error));
+      }
+    }
+    if (settings.modLogChannelId) {
+      const logChannel = await member.guild.channels.fetch(settings.modLogChannelId).catch(() => null);
+      if (logChannel?.isTextBased()) await logChannel.send({ content: "Member joined: **" + member.user.tag + "** (`" + member.id + "`)" }).catch(() => {});
+    }
+  });
+
+  client.on("messageDelete", async message => {
+    if (!message.guild || message.author?.bot) return;
+    const settings = getServerSettings(message.guild.id);
+    if (!settings.modLogChannelId) return;
+    const channel = await message.guild.channels.fetch(settings.modLogChannelId).catch(() => null);
+    if (!channel?.isTextBased()) return;
+    const content = message.content ? message.content.slice(0, 900) : "(content unavailable)";
+    const author = message.author ? "<@" + message.author.id + ">" : "unknown user";
+    await channel.send({ content: "Message deleted in <#" + message.channelId + "> by " + author + ":\n> " + content }).catch(error => console.error("[Moderation log]", error));
   });
 
   client.on("error", error => {
