@@ -39,15 +39,7 @@ function renderServers() {
   }
 }
 
-const extraSettingsMarkup = `
-<div class="settings-extra">
-<article class="settings-card"><p class="eyebrow">WELCOME</p><h3>Welcome messages</h3><p class="muted">Post a custom message when someone joins. Use {user} and {server}.</p><label class="setting-row"><span>Enable welcome messages</span><input id="welcomeEnabled" type="checkbox"></label><label for="welcomeChannel">WELCOME CHANNEL</label><select id="welcomeChannel"><option value="">Choose a channel</option></select><label for="welcomeMessage">MESSAGE</label><textarea id="welcomeMessage" rows="3" maxlength="1000">Welcome {user} to {server}!</textarea><button class="primary-button" id="saveWelcome">Save welcome settings</button></article>
-<article class="settings-card"><p class="eyebrow">MODERATION</p><h3>Mod-log channel</h3><p class="muted">Log member joins and deleted messages in a staff channel.</p><label for="modLogChannel">LOG CHANNEL</label><select id="modLogChannel"><option value="">Disabled</option></select><button class="primary-button" id="saveModeration">Save moderation settings</button></article>
-<article class="settings-card"><p class="eyebrow">ROLES</p><h3>Automatic role</h3><p class="muted">Assign this role when a member joins. Opal's role must be higher.</p><label for="autoRole">AUTO-ROLE</label><select id="autoRole"><option value="">Disabled</option></select><button class="primary-button" id="saveAutoRole">Save role settings</button></article>
-<article class="settings-card"><p class="eyebrow">APPEARANCE</p><h3>Embed colour</h3><p class="muted">Colour setting for embeds that use Opal's shared appearance configuration.</p><label for="embedColor">HEX COLOUR</label><div class="color-line"><input id="embedColor" type="color" value="#ffffff"><input id="embedColorText" value="#ffffff" maxlength="7"></div><button class="primary-button" id="saveAppearance">Save appearance</button></article>
-<article class="settings-card"><p class="eyebrow">COMMANDS</p><h3>Enable or disable commands</h3><p class="muted">Disabled commands are blocked for non-administrators in this server.</p><div id="commandList" class="command-list">Loading commands…</div><button class="primary-button" id="saveCommands">Save command settings</button></article>
-</div>`;
-if (!$("extraSettings")) { $("settingsView").insertAdjacentHTML("beforeend", extraSettingsMarkup); const wrap=document.createElement("div");wrap.id="extraSettings";const added=$("settingsView").querySelector(".settings-extra");if(added)added.id="extraSettings"; }
+
 async function loadExtraSettings(server){
  try{
  const [settings,channels,roles,commands]=await Promise.all([
@@ -84,7 +76,7 @@ async function openServer(server) {
     ]);
     $("prefixInput").value = settings.prefix;
     const list = $("roleList"); list.replaceChildren();
-    loadExtraSettings(server);
+    await loadExtraSettings(server);
     roles.forEach(role => {
       const item = document.createElement("div"); item.className = "role-item";
       const dot = document.createElement("i"); dot.className = "role-dot"; dot.style.setProperty("--role-color", role.color);
@@ -155,7 +147,8 @@ $("logoutButton").addEventListener("click", async () => {
 });
 
 document.addEventListener("click",event=>{
- const id=event.target?.id;
+ const button=event.target.closest("button");
+ const id=button?.id;
  if(id==="saveWelcome")saveExtraSettings({welcome:{enabled:$("welcomeEnabled").checked,channelId:$("welcomeChannel").value,message:$("welcomeMessage").value}});
  if(id==="saveModeration")saveExtraSettings({modLogChannelId:$("modLogChannel").value});
  if(id==="saveAutoRole")saveExtraSettings({autoRoleId:$("autoRole").value});
