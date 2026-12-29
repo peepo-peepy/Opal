@@ -183,7 +183,7 @@ function attachDashboard(client) {
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
     if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
     const settings = readSettings();
-    res.json({ prefix: settings[req.params.guildId]?.prefix || "!" });
+    res.json({ prefix: settings[req.params.guildId]?.prefix || "/" });
   });
 
   app.patch("/api/servers/:guildId/settings", requireLogin, (req, res) => {
