@@ -178,26 +178,105 @@ function attachDashboard(client) {
     }
   });
 
+  app.get("/api/servers/:guildId/channels", requireLogin, async (req, res) => {
+    const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
+    if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.sendStatus(404);
+    try {
+      const channels = await guild.channels.fetch();
+      res.json(channels.filter(channel => channel && [0, 5].includes(channel.type))
+        .map(channel => ({ id: channel.id, name: channel.name, type: channel.type }))
+        .sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (error) {
+      console.error("[Dashboard channels]", error);
+      res.status(500).json({ error: "Could not read server channels." });
+    }
+  });
+
+  app.get("/api/servers/:guildId/commands", requireLogin, (req, res) => {
+    const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
+    if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
+    if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
+    res.json({ commands: [...(client.commands?.keys() || [])].sort() });
+  });
+
   app.get("/api/servers/:guildId/settings", requireLogin, (req, res) => {
     const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
     if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
     const settings = readSettings();
-    res.json({ prefix: settings[req.params.guildId]?.prefix || "/" });
+    res.json({
+      prefix: settings[req.params.guildId]?.prefix || "/",
+      welcome: settings[req.params.guildId]?.welcome || { enabled: false, channelId: "", message: "Welcome {user} to {server}!" },
+      modLogChannelId: settings[req.params.guildId]?.modLogChannelId || "",
+      autoRoleId: settings[req.params.guildId]?.autoRoleId || "",
+      disabledCommands: settings[req.params.guildId]?.disabledCommands || [],
+      embedColor: settings[req.params.guildId]?.embedColor || "#ffffff"
+    });
   });
 
-  app.patch("/api/servers/:guildId/settings", requireLogin, (req, res) => {
+  app.patch("/api/servers/:guildId/settings", requireLogin, async (req, res) => {
     const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
-    if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
-    const prefix = typeof req.body.prefix === "string" ? req.body.prefix.trim() : "";
-    if (!prefix || prefix.length > 5 || /\s/.test(prefix)) {
-      return res.status(400).json({ error: "Prefix must be 1–5 characters with no spaces." });
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.sendStatus(404);
+    const current = readSettings();
+    const next = { ...(current[req.params.guildId] || {}) };
+    const body = req.body || {};
+
+    if (Object.hasOwn(body, "prefix")) {
+      const prefix = typeof body.prefix === "string" ? body.prefix.trim() : "";
+      if (!prefix || prefix.length > 5 || /\\s/.test(prefix)) {
+        return res.status(400).json({ error: "Prefix must be 1–5 characters with no spaces." });
+      }
+      next.prefix = prefix;
     }
-    const settings = readSettings();
-    settings[req.params.guildId] = { ...(settings[req.params.guildId] || {}), prefix };
-    writeSettings(settings);
-    res.json({ ok: true, prefix });
+    if (Object.hasOwn(body, "welcome")) {
+      const welcome = body.welcome;
+      if (!welcome || typeof welcome.enabled !== "boolean" || typeof welcome.message !== "string" || welcome.message.length > 1000) {
+        return res.status(400).json({ error: "Welcome settings are invalid." });
+      }
+      const channelId = String(welcome.channelId || "");
+      if (welcome.enabled) {
+        const channel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!channel || ![0, 5].includes(channel.type)) return res.status(400).json({ error: "Choose a valid text channel for welcome messages." });
+      }
+      next.welcome = { enabled: welcome.enabled, channelId, message: welcome.message };
+    }
+    if (Object.hasOwn(body, "modLogChannelId")) {
+      const channelId = String(body.modLogChannelId || "");
+      if (channelId) {
+        const channel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!channel || ![0, 5].includes(channel.type)) return res.status(400).json({ error: "Choose a valid text channel for moderation logs." });
+      }
+      next.modLogChannelId = channelId;
+    }
+    if (Object.hasOwn(body, "autoRoleId")) {
+      const roleId = String(body.autoRoleId || "");
+      if (roleId) {
+        const role = await guild.roles.fetch(roleId).catch(() => null);
+        if (!role || role.managed || role.id === guild.id) return res.status(400).json({ error: "Choose a valid assignable role." });
+      }
+      next.autoRoleId = roleId;
+    }
+    if (Object.hasOwn(body, "disabledCommands")) {
+      if (!Array.isArray(body.disabledCommands) || body.disabledCommands.length > 100 ||
+          body.disabledCommands.some(name => typeof name !== "string" || !client.commands?.has(name))) {
+        return res.status(400).json({ error: "The command selection contains an invalid command." });
+      }
+      next.disabledCommands = [...new Set(body.disabledCommands)];
+    }
+    if (Object.hasOwn(body, "embedColor")) {
+      if (typeof body.embedColor !== "string" || !/^#[0-9a-f]{6}$/i.test(body.embedColor)) {
+        return res.status(400).json({ error: "Embed colour must be a six-digit hex value." });
+      }
+      next.embedColor = body.embedColor.toLowerCase();
+    }
+
+    current[req.params.guildId] = next;
+    writeSettings(current);
+    res.json({ ok: true, ...next, prefix: next.prefix || "/" });
   });
 
   const port = Number(process.env.PORT || 3000);
