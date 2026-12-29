@@ -12,6 +12,7 @@ const SESSION_SECRET = process.env.DASHBOARD_SESSION_SECRET;
 const settingsPath = path.join(__dirname, "database", "server-settings.json");
 const oauthStates = new Map();
 const loginTickets = new Map();
+const authSessions = new Map();
 
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsPath, "utf8")); }
@@ -42,8 +43,12 @@ function verify(token) {
 function requireLogin(req, res, next) {
   const token = req.headers.authorization?.startsWith("Bearer ")
     ? req.headers.authorization.slice(7) : "";
-  const auth = verify(token);
-  if (!auth) return res.status(401).json({ error: "Sign in with Discord first." });
+  const payload = verify(token);
+  const auth = payload && authSessions.get(payload.sid);
+  if (!auth || auth.expires < Date.now()) {
+    if (payload?.sid) authSessions.delete(payload.sid);
+    return res.status(401).json({ error: "Sign in with Discord first." });
+  }
   req.auth = auth;
   next();
 }
@@ -134,11 +139,13 @@ function attachDashboard(client) {
     const login = loginTickets.get(ticket);
     loginTickets.delete(ticket);
     if (!login || login.expires < Date.now()) return res.status(401).json({ error: "Sign-in ticket expired. Try again." });
-    const token = sign({
+    const sid = crypto.randomBytes(32).toString("hex");
+    authSessions.set(sid, {
       user: login.user,
       guilds: login.guilds,
-      exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+      expires: Date.now() + 7 * 24 * 60 * 60 * 1000
     });
+    const token = sign({ sid, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 });
     res.json({ token });
   });
 
