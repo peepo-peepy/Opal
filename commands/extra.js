@@ -201,10 +201,14 @@ commands.push({
 // 37. /channelcreate
 commands.push({
   data: new SlashCommandBuilder().setName("channelcreate").setDescription("Create a text channel.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .setDefaultMemberPermissions(null)
     .addStringOption(o => o.setName("name").setDescription("Channel name").setRequired(true).setMaxLength(100))
     .addChannelOption(o => o.setName("category").setDescription("Optional parent category").addChannelTypes(ChannelType.GuildCategory)),
   async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+      return i.reply(done("You need the Manage Channels permission to use this command."));
+    }
     const category = i.options.getChannel("category");
     const channel = await i.guild.channels.create({ name: i.options.getString("name"), type: ChannelType.GuildText, parent: category?.id || null, reason: `Created by ${i.user.tag}` });
     return i.reply(done(`Created ${channel}.`, false));
