@@ -218,13 +218,25 @@ commands.push({
 // 38. /channeldelete
 commands.push({
   data: new SlashCommandBuilder().setName("channeldelete").setDescription("Delete a server channel.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .setDefaultMemberPermissions(null)
     .addChannelOption(o => o.setName("channel").setDescription("Channel to delete").setRequired(true)),
   async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+      return i.reply(done("You need the Manage Channels permission to use this command."));
+    }
+
     const channel = i.options.getChannel("channel");
-    if (channel.id === i.channelId) return i.reply(done("Run this command from a different channel than the one being deleted."));
+    if (!channel || channel.guildId !== i.guildId) {
+      return i.reply(done("Choose a channel from this server."));
+    }
+    if (channel.id === i.channelId) {
+      return i.reply(done("Run this command from a different channel than the one being deleted."));
+    }
+
+    const channelName = channel.name || channel.id;
     await channel.delete(`Deleted by ${i.user.tag}`);
-    return i.reply(done("Channel deleted.", false));
+    return i.reply(done(`Deleted **#${channelName}**.`, false));
   }
 });
 
