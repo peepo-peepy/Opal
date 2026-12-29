@@ -1,7 +1,7 @@
 # Opal Dashboard setup
 
 ## 1. GitHub Pages
-In the Opal repository, open **Settings → Pages** and choose **Deploy from a branch**, branch `main`, folder `/dashboard`. Save.
+In the Opal repository, open **Settings → Pages** and choose **Deploy from a branch**, branch `main`, folder `/docs`. Save.
 
 The dashboard URL will be `https://peepo-peepy.github.io/Opal/`.
 
@@ -20,7 +20,7 @@ Keep `DISCORD_TOKEN` and `CLIENT_SECRET` private. Never put them in the dashboar
 In Discord Developer Portal → your Opal application → OAuth2, add the exact value of `DASHBOARD_REDIRECT_URI` to **Redirects**. The dashboard login requests only `identify` and `guilds`; it does not need a bot token in the browser.
 
 ## 4. API URL
-Edit `dashboard/config.js` and replace `https://YOUR-ALTARE-APP-DOMAIN` with the public HTTPS base URL of the Opal service on Altare. Do not include a trailing slash.
+Edit `docs/config.js` and replace `https://YOUR-ALTARE-APP-DOMAIN` with the public HTTPS base URL of the Opal service on Altare. Do not include a trailing slash.
 
 ## 5. Permissions and data
 Users only see servers where Opal is installed and where their Discord account has Manage Server, Administrator, or server-owner access. The API checks that permission again for each settings/roles request. Prefix settings are stored in `database/server-settings.json` on the Altare host; make sure the host keeps the app's files between restarts.
