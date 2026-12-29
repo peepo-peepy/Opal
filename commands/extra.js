@@ -310,9 +310,10 @@ commands.push({
   data: new SlashCommandBuilder().setName("threadcreate").setDescription("Create a public thread from the current message.")
     .addStringOption(o => o.setName("name").setDescription("Thread name").setRequired(true).setMaxLength(100)),
   async execute(i) {
-    if (!i.channel?.threads) return i.reply(done("Threads are not supported in this channel."));
-    const response = await i.reply({ content: "Creating thread…", fetchReply: true });
-    const thread = await response.startThread({ name: i.options.getString("name"), reason: `Created by ${i.user.tag}` });
+    if (!i.channel?.send) return i.reply(done("Threads are not supported in this channel."));
+    await i.deferReply({ ephemeral: true });
+    const starter = await i.channel.send({ content: `Thread started by ${i.user}.`, allowedMentions: { users: [i.user.id] } });
+    const thread = await starter.startThread({ name: i.options.getString("name"), reason: `Created by ${i.user.tag}` });
     return i.editReply(`Created ${thread}.`);
   }
 });
