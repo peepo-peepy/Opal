@@ -16,12 +16,12 @@ function writeWarnings(data) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   fs.writeFileSync(dbPath, JSON.stringify(data, null, 2));
 }
-function canActOn(interaction, member) {
-  if (!member) return false;
-  if (member.id === interaction.user.id) return false;
-  if (member.id === interaction.guild.ownerId) return false;
+async function canActOn(interaction, member) {
+  if (!member || member.id === interaction.user.id || member.id === interaction.guild.ownerId) return false;
+  const moderator = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+  if (!moderator) return false;
   if (interaction.user.id !== interaction.guild.ownerId &&
-      interaction.member.roles.highest.comparePositionTo(member.roles.highest) <= 0) return false;
+      moderator.roles.highest.comparePositionTo(member.roles.highest) <= 0) return false;
   return member.manageable;
 }
 function done(text, ephemeral = true) {
@@ -39,7 +39,7 @@ commands.push({
     const user = i.options.getUser("user");
     const reason = i.options.getString("reason") || "No reason provided";
     const member = await i.guild.members.fetch(user.id).catch(() => null);
-    if (user.id === i.user.id || user.id === i.client.user.id || (member && !canActOn(i, member)))
+    if (user.id === i.user.id || user.id === i.client.user.id || (member && !(await canActOn(i, member))))
       return i.reply(done("That member cannot be banned due to self-targeting or role hierarchy."));
     await i.guild.members.ban(user.id, { reason: `${reason} | Moderator: ${i.user.tag}` });
     return i.reply(done(`🔨 Banned **${user.tag}**. Reason: ${reason}`, false));
@@ -56,7 +56,7 @@ commands.push({
     const user = i.options.getUser("user");
     const member = await i.guild.members.fetch(user.id).catch(() => null);
     if (!member) return i.reply(done("That user is not a member of this server."));
-    if (!canActOn(i, member) || !member.kickable) return i.reply(done("I cannot kick that member. Check role hierarchy."));
+    if (!(await canActOn(i, member)) || !member.kickable) return i.reply(done("I cannot kick that member. Check role hierarchy."));
     const reason = i.options.getString("reason") || "No reason provided";
     await member.kick(`${reason} | Moderator: ${i.user.tag}`);
     return i.reply(done(`👢 Kicked **${user.tag}**. Reason: ${reason}`, false));
@@ -73,7 +73,7 @@ commands.push({
   async execute(i) {
     const member = await i.guild.members.fetch(i.options.getUser("user").id).catch(() => null);
     if (!member) return i.reply(done("Member not found."));
-    if (!canActOn(i, member) || !member.moderatable) return i.reply(done("I cannot timeout that member. Check role hierarchy."));
+    if (!(await canActOn(i, member)) || !member.moderatable) return i.reply(done("I cannot timeout that member. Check role hierarchy."));
     const minutes = i.options.getInteger("minutes");
     const reason = i.options.getString("reason") || "No reason provided";
     await member.timeout(minutes * 60000, `${reason} | Moderator: ${i.user.tag}`);
@@ -281,8 +281,10 @@ commands.push({
   async execute(i) {
     const g = i.guild;
     const owner = await g.fetchOwner().catch(() => null);
-    const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle(g.name).setThumbnail(g.iconURL({ size: 256 }))
-      .addFields(
+    const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle(g.name);
+    const icon = g.iconURL({ size: 256 });
+    if (icon) embed.setThumbnail(icon);
+    embed.addFields(
         { name: "Owner", value: owner ? owner.user.tag : "Unavailable", inline: true },
         { name: "Members", value: String(g.memberCount), inline: true },
         { name: "Channels", value: String(g.channels.cache.size), inline: true },
