@@ -227,7 +227,7 @@ function attachDashboard(client) {
 
     if (Object.hasOwn(body, "prefix")) {
       const prefix = typeof body.prefix === "string" ? body.prefix.trim() : "";
-      if (!prefix || prefix.length > 5 || /\\s/.test(prefix)) {
+      if (!prefix || prefix.length > 5 || /\s/.test(prefix)) {
         return res.status(400).json({ error: "Prefix must be 1–5 characters with no spaces." });
       }
       next.prefix = prefix;
