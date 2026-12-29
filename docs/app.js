@@ -84,7 +84,8 @@ async function openServer(server) {
     ]);
     $("prefixInput").value = settings.prefix;
     const list = $("roleList"); list.replaceChildren();
-    loadExtraSettings(server);\n    roles.forEach(role => {
+    loadExtraSettings(server);
+    roles.forEach(role => {
       const item = document.createElement("div"); item.className = "role-item";
       const dot = document.createElement("i"); dot.className = "role-dot"; dot.style.setProperty("--role-color", role.color);
       const name = document.createElement("span"); name.textContent = role.name;
