@@ -2,9 +2,10 @@ const API = (window.OPAL_API_URL || "").replace(/\/$/, "");
 const $ = id => document.getElementById(id);
 let servers = [];
 let selectedServer = null;
+let authToken = sessionStorage.getItem("opal.auth") || "";
 const request = async (path, options = {}) => {
-  const response = await fetch(API + path, { credentials: "include", ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
+  const response = await fetch(API + path, { ...options,
+    headers: { "Content-Type": "application/json", ...(authToken ? { Authorization: "Bearer " + authToken } : {}), ...(options.headers || {}) } });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error || (response.status === 401 ? "Please sign in again." : "Request failed."));
@@ -65,6 +66,16 @@ async function openServer(server) {
 }
 async function init() {
   if (!API || API.includes("YOUR-ALTARE")) { $("connectionText").textContent = "API URL not configured"; return; }
+  const params = new URLSearchParams(location.search);
+  const ticket = params.get("ticket");
+  if (ticket) {
+    history.replaceState({}, document.title, location.pathname);
+    try {
+      const exchanged = await request("/api/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
+      authToken = exchanged.token;
+      sessionStorage.setItem("opal.auth", authToken);
+    } catch (error) { toast(error.message); }
+  }
   $("loginButton").href = API + "/api/auth/login";
   try {
     const health = await request("/api/health");
@@ -101,6 +112,7 @@ $("savePrefix").addEventListener("click", async () => {
 });
 $("logoutButton").addEventListener("click", async () => {
   await request("/api/auth/logout", { method: "POST" }).catch(() => {});
+  authToken = ""; sessionStorage.removeItem("opal.auth");
   location.reload();
 });
 init();
