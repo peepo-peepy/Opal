@@ -14,8 +14,8 @@ function getPrefix(guildId) {
 }
 
 function tokenize(input) {
-  return input.match(/"[^"]*"|'[^']*'|\\S+/g)?.map(value =>
-    value.replace(/^(["'])(.*)\\1$/, "$2")
+  return input.match(/"[^"]*"|'[^']*'|\S+/g)?.map(value =>
+    value.replace(/^(["'])(.*)\1$/, "$2")
   ) || [];
 }
 
@@ -27,7 +27,7 @@ async function resolveOption(message, option, token) {
   if (token == null) return null;
   const type = optionType(option);
   if (type === ApplicationCommandOptionType.User) {
-    const id = token.match(/^<@!?(\\d+)>$/)?.[1] || token.match(/^\\d{17,20}$/)?.[0];
+    const id = token.match(/^<@!?(\d+)>$/)?.[1] || token.match(/^\d{17,20}$/)?.[0];
     if (id) return message.client.users.fetch(id).catch(() => null);
     const member = message.guild.members.cache.find(m =>
       m.user.username.toLowerCase() === token.toLowerCase() ||
@@ -36,12 +36,12 @@ async function resolveOption(message, option, token) {
     return member?.user || null;
   }
   if (type === ApplicationCommandOptionType.Role) {
-    const id = token.match(/^<@&(\\d+)>$/)?.[1] || token.match(/^\\d{17,20}$/)?.[0];
+    const id = token.match(/^<@&(\d+)>$/)?.[1] || token.match(/^\d{17,20}$/)?.[0];
     if (id) return message.guild.roles.fetch(id).catch(() => null);
     return message.guild.roles.cache.find(r => r.name.toLowerCase() === token.toLowerCase()) || null;
   }
   if (type === ApplicationCommandOptionType.Channel) {
-    const id = token.match(/^<#(\\d+)>$/)?.[1] || token.match(/^\\d{17,20}$/)?.[0];
+    const id = token.match(/^<#(\d+)>$/)?.[1] || token.match(/^\d{17,20}$/)?.[0];
     if (id) return message.guild.channels.fetch(id).catch(() => null);
     return message.guild.channels.cache.find(c => c.name.toLowerCase() === token.toLowerCase()) || null;
   }
@@ -92,7 +92,7 @@ async function runPrefixCommand(message, client) {
   const command = client.commands.get(commandName);
   if (!command) return;
 
-  const requiredPermissions = command.data.default_member_permissions;
+  const requiredPermissions = command.data.toJSON().default_member_permissions;
   if (requiredPermissions && !message.member.permissions.has(BigInt(requiredPermissions))) {
     return message.reply("You do not have permission to use this command.");
   }
