@@ -91,6 +91,12 @@ async function runPrefixCommand(message, client) {
 
   const command = client.commands.get(commandName);
   if (!command) return;
+  try {
+    const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    if (settings[message.guild.id]?.disabledCommands?.includes(commandName) && !message.member.permissions.has("Administrator")) {
+      return message.reply("That command is disabled in this server.");
+    }
+  } catch {}
 
   const requiredPermissions = command.data.toJSON().default_member_permissions;
   if (requiredPermissions && !message.member.permissions.has(BigInt(requiredPermissions))) {
