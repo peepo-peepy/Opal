@@ -9,7 +9,7 @@ The dashboard URL will be `https://peepo-peepy.github.io/Opal/`.
 The dashboard API runs inside the existing Opal Node process. It uses a short-lived one-time OAuth exchange ticket and a signed browser session token, so it does not depend on third-party cookies. Set these environment variables in Altare:
 
 - `CLIENT_SECRET`: Discord application's OAuth2 client secret.
-- `DASHBOARD_ORIGIN`: `https://peepo-peepy.github.io` (origin only; no trailing slash or repository path).
+- `DASHBOARD_ORIGIN`: `https://peepo-peepy.github.io` (origin only; no trailing slash or repository path).\n- `DASHBOARD_URL`: `https://peepo-peepy.github.io/Opal/` (full GitHub Pages site URL, including `/Opal/`).
 - `DASHBOARD_REDIRECT_URI`: `https://YOUR-ALTARE-APP-DOMAIN/api/auth/callback`.
 - `DASHBOARD_SESSION_SECRET`: a long random secret (at least 32 random characters).
 - `PORT`: use the port required by Altare, if it does not inject one.
