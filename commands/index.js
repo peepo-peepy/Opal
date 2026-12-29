@@ -1,6 +1,7 @@
 const {
   SlashCommandBuilder,
   PermissionFlagsBits,
+  MessageFlags,
   ChannelType,
   EmbedBuilder
 } = require("discord.js");
@@ -151,7 +152,7 @@ commands.push({
   async execute(i) {
     if (!i.channel || !i.channel.isTextBased() || !i.channel.bulkDelete) return i.reply(done("This channel does not support bulk deletion."));
     const amount = i.options.getInteger("amount");
-    await i.deferReply({ ephemeral: true });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
     const deleted = await i.channel.bulkDelete(amount, true);
     return i.editReply(`🧹 Deleted ${deleted.size} recent message(s). Messages older than 14 days are skipped by Discord.`);
   }
@@ -292,7 +293,7 @@ commands.push({
         { name: "Created", value: `<t:${Math.floor(g.createdTimestamp / 1000)}:R>`, inline: true },
         { name: "Server ID", value: g.id, inline: true }
       ).setTimestamp();
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -310,7 +311,7 @@ commands.push({
         { name: "Joined server", value: member?.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:R>` : "Not a member", inline: true },
         { name: "Bot account", value: user.bot ? "Yes" : "No", inline: true }
       ).setTimestamp();
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -322,7 +323,7 @@ commands.push({
     const user = i.options.getUser("user") || i.user;
     const url = user.displayAvatarURL({ size: 1024, extension: "png" });
     const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle(`${user.username}'s avatar`).setImage(url);
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -340,7 +341,7 @@ commands.push({
         { name: "Mentionable", value: role.mentionable ? "Yes" : "No", inline: true },
         { name: "Hoisted", value: role.hoist ? "Yes" : "No", inline: true }
       );
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -356,7 +357,7 @@ commands.push({
         { name: "Type", value: String(channel.type), inline: true },
         { name: "Created", value: `<t:${Math.floor(channel.createdTimestamp / 1000)}:R>`, inline: true }
       );
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -373,7 +374,7 @@ commands.push({
         { name: "Library", value: "discord.js v14", inline: true },
         { name: "Uptime", value: `${Math.floor(client.uptime / 60000)} minutes`, inline: true }
       ).setTimestamp();
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -384,7 +385,7 @@ commands.push({
     .addStringOption(o => o.setName("message").setDescription("Message to send").setRequired(true).setMaxLength(1900)),
   async execute(i) {
     const content = i.options.getString("message");
-    await i.reply({ content: "Message sent.", ephemeral: true });
+    await i.reply({ content: "Message sent.", flags: MessageFlags.Ephemeral });
     await i.channel.send({ content, allowedMentions: { parse: [] } });
   }
 });
@@ -404,7 +405,7 @@ commands.push({
         { name: "Role management", value: "`/rolecreate` · `/roledelete` · `/rolecolor` · `/rolehoist` · `/rolementionable`" },
         { name: "Channel & server setup", value: "`/channelcreate` · `/channeldelete` · `/channelrename` · `/channeltopic` · `/channelclone` · `/categorycreate` · `/pin` · `/unpin` · `/threadcreate` · `/invite` · `/verification` · `/notifications`" }
       ).setFooter({ text: "Opal Administration" });
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
