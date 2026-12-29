@@ -2,7 +2,10 @@ const API = (window.OPAL_API_URL || "").replace(/\/$/, "");
 const $ = id => document.getElementById(id);
 let servers = [];
 let selectedServer = null;
-let authToken = sessionStorage.getItem("opal.auth") || "";
+// Keep the dashboard signed in across refreshes, tabs, and browser restarts.
+let authToken = localStorage.getItem("opal.auth") || sessionStorage.getItem("opal.auth") || "";
+if (authToken) localStorage.setItem("opal.auth", authToken);
+sessionStorage.removeItem("opal.auth");
 const request = async (path, options = {}) => {
   const response = await fetch(API + path, { ...options,
     headers: { "Content-Type": "application/json", ...(authToken ? { Authorization: "Bearer " + authToken } : {}), ...(options.headers || {}) } });
@@ -73,7 +76,7 @@ async function init() {
     try {
       const exchanged = await request("/api/auth/exchange", { method: "POST", body: JSON.stringify({ ticket }) });
       authToken = exchanged.token;
-      sessionStorage.setItem("opal.auth", authToken);
+      localStorage.setItem("opal.auth", authToken);
     } catch (error) { toast(error.message); }
   }
   $("loginButton").href = API + "/api/auth/login";
@@ -97,7 +100,13 @@ async function init() {
       img.src = `https://cdn.discordapp.com/avatars/${data.user.id}/${data.user.avatar}.png?size=64`;
       $("profile").prepend(img);
     }
-  } catch { $("loginPanel").classList.remove("hidden"); }
+   } catch {
+    // An expired or revoked session should return the user to Discord sign-in.
+    authToken = "";
+    localStorage.removeItem("opal.auth");
+    sessionStorage.removeItem("opal.auth");
+    $("loginPanel").classList.remove("hidden");
+  }
 }
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 $("backServers").addEventListener("click", () => showView("servers"));
@@ -112,7 +121,9 @@ $("savePrefix").addEventListener("click", async () => {
 });
 $("logoutButton").addEventListener("click", async () => {
   await request("/api/auth/logout", { method: "POST" }).catch(() => {});
-  authToken = ""; sessionStorage.removeItem("opal.auth");
+  authToken = "";
+  localStorage.removeItem("opal.auth");
+  sessionStorage.removeItem("opal.auth");
   location.reload();
 });
 init();
