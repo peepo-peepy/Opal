@@ -90,7 +90,7 @@ commands.push({
   async execute(i) {
     const member = await i.guild.members.fetch(i.options.getUser("user").id).catch(() => null);
     if (!member) return i.reply(done("Member not found."));
-    if (!canActOn(i, member) || !member.moderatable) return i.reply(done("I cannot modify that member's timeout."));
+    if (!(await canActOn(i, member)) || !member.moderatable) return i.reply(done("I cannot modify that member's timeout."));
     await member.timeout(null, i.options.getString("reason") || `Timeout removed by ${i.user.tag}`);
     return i.reply(done(`Timeout removed for **${member.user.tag}**.`, false));
   }
@@ -394,12 +394,15 @@ commands.push({
   data: new SlashCommandBuilder().setName("help").setDescription("Show Opal's command list."),
   async execute(i) {
     const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle("Opal Commands")
-      .setDescription("25 slash commands for server administration and information.")
+      .setDescription("50 slash commands for server administration, moderation, and information.")
       .addFields(
         { name: "Moderation", value: "`/ban` · `/kick` · `/timeout` · `/untimeout` · `/warn` · `/warnings` · `/clearwarnings` · `/purge`" },
         { name: "Channel & roles", value: "`/slowmode` · `/lock` · `/unlock` · `/addrole` · `/removerole` · `/nickname`" },
         { name: "Community", value: "`/announce` · `/poll` · `/say`" },
-        { name: "Information", value: "`/ping` · `/serverinfo` · `/userinfo` · `/avatar` · `/roleinfo` · `/channelinfo` · `/botinfo` · `/help`" }
+        { name: "Information", value: "`/ping` · `/serverinfo` · `/userinfo` · `/avatar` · `/roleinfo` · `/channelinfo` · `/botinfo` · `/membercount` · `/emojiinfo` · `/help`" },
+        { name: "Advanced moderation", value: "`/unban` · `/banlist` · `/softban` · `/modnote` · `/modnotes` · `/clearmodnotes`" },
+        { name: "Role management", value: "`/rolecreate` · `/roledelete` · `/rolecolor` · `/rolehoist` · `/rolementionable`" },
+        { name: "Channel & server setup", value: "`/channelcreate` · `/channeldelete` · `/channelrename` · `/channeltopic` · `/channelclone` · `/categorycreate` · `/pin` · `/unpin` · `/threadcreate` · `/invite` · `/verification` · `/notifications`" }
       ).setFooter({ text: "Opal Administration" });
     return i.reply({ embeds: [embed], ephemeral: true });
   }
