@@ -9,6 +9,7 @@ const {
 } = require("discord.js");
 
 const commands = require("./commands");
+const attachDashboard = require("./dashboard-api");
 
 const { DISCORD_TOKEN, CLIENT_ID } = process.env;
 
@@ -106,6 +107,7 @@ async function start() {
     console.error("[Discord client]", error);
   });
 
+  attachDashboard(client);
   await client.login(DISCORD_TOKEN);
 }
 
