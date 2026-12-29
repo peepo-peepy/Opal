@@ -50,6 +50,7 @@ function requireLogin(req, res, next) {
     return res.status(401).json({ error: "Sign in with Discord first." });
   }
   req.auth = auth;
+  req.authSessionId = payload.sid;
   next();
 }
 function canManage(guild) {
@@ -159,7 +160,10 @@ function attachDashboard(client) {
     }, servers });
   });
 
-  app.post("/api/auth/logout", (req, res) => res.json({ ok: true }));
+  app.post("/api/auth/logout", requireLogin, (req, res) => {
+    if (req.authSessionId) authSessions.delete(req.authSessionId);
+    res.json({ ok: true });
+  });
 
   app.get("/api/servers/:guildId/roles", requireLogin, async (req, res) => {
     const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
