@@ -16,7 +16,8 @@ const {
   GatewayIntentBits,
   Collection,
   REST,
-  Routes
+  Routes,
+  MessageFlags
 } = require("discord.js");
 
 const commands = require("./commands");
@@ -77,7 +78,7 @@ async function start() {
     commands.map(command => [command.data.name, command])
   );
 
-  client.once("ready", () => {
+  client.once("clientReady", () => {
     console.log(`Opal online as ${client.user.tag}`);
     console.log(
       `Loaded ${client.commands.size} slash commands across ${client.guilds.cache.size} cached servers.`
@@ -93,12 +94,12 @@ async function start() {
     if (!command) {
       return interaction.reply({
         content: "That command is not available.",
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
     if (isCommandDisabled(interaction.guildId, interaction.commandName) && !interaction.memberPermissions?.has("Administrator")) {
-      return interaction.reply({ content: "That command is disabled in this server.", ephemeral: true });
+      return interaction.reply({ content: "That command is disabled in this server.", flags: MessageFlags.Ephemeral });
     }
 
     try {
@@ -106,9 +107,17 @@ async function start() {
     } catch (error) {
       console.error(`[${interaction.commandName}]`, error);
 
+      let errorMessage = "Opal encountered an error while running that command.";
+      if (error?.code === 50013 || error?.rawError?.code === 50013) {
+        errorMessage = "Opal is missing a required server or channel permission for this action. Give Opal the permission named in this command (for channel changes, Manage Channels), then try again. Your own permissions do not grant permissions to the bot.";
+      } else if (error?.code === 50001 || error?.rawError?.code === 50001) {
+        errorMessage = "Opal cannot access that server resource. Check its channel access and role permissions.";
+      } else if (error?.code === 50035 || error?.rawError?.code === 50035) {
+        errorMessage = "Discord rejected one of the values supplied to this command. Check the options and try again.";
+      }
       const response = {
-        content: "Opal encountered an error while running that command.",
-        ephemeral: true
+        content: errorMessage,
+        flags: MessageFlags.Ephemeral
       };
 
       if (interaction.deferred || interaction.replied) {
