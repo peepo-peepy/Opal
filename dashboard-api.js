@@ -1,17 +1,17 @@
 const express = require("express");
-const session = require("express-session");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const router = express.Router();
-const API_PORT = Number(process.env.PORT || 3000);
 const CLIENT_ID = process.env.CLIENT_ID;
 const CLIENT_SECRET = process.env.CLIENT_SECRET;
 const REDIRECT_URI = process.env.DASHBOARD_REDIRECT_URI;
 const DASHBOARD_ORIGIN = process.env.DASHBOARD_ORIGIN;
 const SESSION_SECRET = process.env.DASHBOARD_SESSION_SECRET;
-
 const settingsPath = path.join(__dirname, "database", "server-settings.json");
+const oauthStates = new Map();
+const loginTickets = new Map();
+
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsPath, "utf8")); }
   catch { return {}; }
@@ -20,10 +20,30 @@ function writeSettings(value) {
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(settingsPath, JSON.stringify(value, null, 2));
 }
+function sign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", SESSION_SECRET).update(body).digest("base64url");
+  return body + "." + signature;
+}
+function verify(token) {
+  if (!token || typeof token !== "string") return null;
+  const [body, signature] = token.split(".");
+  if (!body || !signature) return null;
+  const expected = crypto.createHmac("sha256", SESSION_SECRET).update(body).digest();
+  let actual;
+  try { actual = Buffer.from(signature, "base64url"); } catch { return null; }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return payload.exp > Date.now() ? payload : null;
+  } catch { return null; }
+}
 function requireLogin(req, res, next) {
-  if (!req.session?.discordUser || !req.session?.guilds) {
-    return res.status(401).json({ error: "Sign in with Discord first." });
-  }
+  const token = req.headers.authorization?.startsWith("Bearer ")
+    ? req.headers.authorization.slice(7) : "";
+  const auth = verify(token);
+  if (!auth) return res.status(401).json({ error: "Sign in with Discord first." });
+  req.auth = auth;
   next();
 }
 function canManage(guild) {
@@ -46,20 +66,13 @@ function attachDashboard(client) {
   app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", DASHBOARD_ORIGIN);
-    res.header("Access-Control-Allow-Credentials", "true");
-    res.header("Access-Control-Allow-Headers", "Content-Type");
+    res.header("Vary", "Origin");
+    res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.header("Access-Control-Allow-Methods", "GET, PATCH, POST, OPTIONS");
     if (req.method === "OPTIONS") return res.sendStatus(204);
     next();
   });
   app.use(express.json({ limit: "32kb" }));
-  app.use(session({
-    name: "opal.sid",
-    secret: SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: { httpOnly: true, secure: true, sameSite: "none", maxAge: 7 * 24 * 60 * 60 * 1000 }
-  }));
 
   app.get("/api/health", (req, res) => res.json({
     online: client.isReady(),
@@ -68,72 +81,80 @@ function attachDashboard(client) {
   }));
 
   app.get("/api/auth/login", (req, res) => {
-    const state = require("node:crypto").randomBytes(24).toString("hex");
-    req.session.oauthState = state;
+    const state = crypto.randomBytes(24).toString("hex");
+    oauthStates.set(state, Date.now() + 10 * 60 * 1000);
     const params = new URLSearchParams({
-      client_id: CLIENT_ID,
-      redirect_uri: REDIRECT_URI,
-      response_type: "code",
-      scope: "identify guilds",
-      state
+      client_id: CLIENT_ID, redirect_uri: REDIRECT_URI,
+      response_type: "code", scope: "identify guilds", state
     });
     res.redirect("https://discord.com/oauth2/authorize?" + params.toString());
   });
 
   app.get("/api/auth/callback", async (req, res) => {
     try {
-      if (!req.query.code || !req.query.state || req.query.state !== req.session.oauthState) {
-        return res.status(400).send("Invalid Discord OAuth state. Return to the Opal dashboard and try again.");
+      const state = String(req.query.state || "");
+      const expires = oauthStates.get(state);
+      oauthStates.delete(state);
+      if (!expires || expires < Date.now() || !req.query.code) {
+        return res.status(400).send("Invalid or expired Discord sign-in. Return to the Opal dashboard and try again.");
       }
       const tokenResponse = await fetch("https://discord.com/api/v10/oauth2/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          client_id: CLIENT_ID,
-          client_secret: CLIENT_SECRET,
-          grant_type: "authorization_code",
-          code: String(req.query.code),
+          client_id: CLIENT_ID, client_secret: CLIENT_SECRET,
+          grant_type: "authorization_code", code: String(req.query.code),
           redirect_uri: REDIRECT_URI
         })
       });
       const token = await tokenResponse.json();
       if (!tokenResponse.ok) throw new Error(token.error_description || "Discord token exchange failed.");
-
       const headers = { Authorization: `Bearer ${token.access_token}` };
       const [userResponse, guildResponse] = await Promise.all([
         fetch("https://discord.com/api/v10/users/@me", { headers }),
         fetch("https://discord.com/api/v10/users/@me/guilds", { headers })
       ]);
       if (!userResponse.ok || !guildResponse.ok) throw new Error("Could not read your Discord account.");
-      req.session.discordUser = await userResponse.json();
-      req.session.guilds = await guildResponse.json();
-      req.session.oauthState = null;
-      req.session.save(() => res.redirect(DASHBOARD_ORIGIN));
+      const ticket = crypto.randomBytes(32).toString("hex");
+      loginTickets.set(ticket, {
+        user: await userResponse.json(),
+        guilds: await guildResponse.json(),
+        expires: Date.now() + 60 * 1000
+      });
+      res.redirect(DASHBOARD_ORIGIN + "/?ticket=" + ticket);
     } catch (error) {
       console.error("[Dashboard OAuth]", error);
       res.status(500).send("Discord sign-in failed. Check the Opal dashboard configuration.");
     }
   });
 
+  app.post("/api/auth/exchange", (req, res) => {
+    const ticket = String(req.body.ticket || "");
+    const login = loginTickets.get(ticket);
+    loginTickets.delete(ticket);
+    if (!login || login.expires < Date.now()) return res.status(401).json({ error: "Sign-in ticket expired. Try again." });
+    const token = sign({
+      user: login.user,
+      guilds: login.guilds,
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+    });
+    res.json({ token });
+  });
+
   app.get("/api/auth/me", requireLogin, (req, res) => {
-    const manageable = req.session.guilds.filter(canManage);
-    const servers = manageable
-      .filter(guild => client.guilds.cache.has(guild.id))
-      .map(safeGuild);
+    const servers = req.auth.guilds.filter(canManage)
+      .filter(guild => client.guilds.cache.has(guild.id)).map(safeGuild);
+    const user = req.auth.user;
     res.json({ user: {
-      id: req.session.discordUser.id,
-      username: req.session.discordUser.username,
-      globalName: req.session.discordUser.global_name,
-      avatar: req.session.discordUser.avatar
+      id: user.id, username: user.username,
+      globalName: user.global_name, avatar: user.avatar
     }, servers });
   });
 
-  app.post("/api/auth/logout", (req, res) => {
-    req.session.destroy(() => res.json({ ok: true }));
-  });
+  app.post("/api/auth/logout", (req, res) => res.json({ ok: true }));
 
   app.get("/api/servers/:guildId/roles", requireLogin, async (req, res) => {
-    const memberGuild = req.session.guilds.find(g => g.id === req.params.guildId);
+    const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
     const guild = client.guilds.cache.get(req.params.guildId);
     if (!guild) return res.status(404).json({ error: "Opal is not in this server." });
@@ -150,7 +171,7 @@ function attachDashboard(client) {
   });
 
   app.get("/api/servers/:guildId/settings", requireLogin, (req, res) => {
-    const memberGuild = req.session.guilds.find(g => g.id === req.params.guildId);
+    const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
     if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
     const settings = readSettings();
@@ -158,7 +179,7 @@ function attachDashboard(client) {
   });
 
   app.patch("/api/servers/:guildId/settings", requireLogin, (req, res) => {
-    const memberGuild = req.session.guilds.find(g => g.id === req.params.guildId);
+    const memberGuild = req.auth.guilds.find(g => g.id === req.params.guildId);
     if (!memberGuild || !canManage(memberGuild)) return res.sendStatus(403);
     if (!client.guilds.cache.has(req.params.guildId)) return res.sendStatus(404);
     const prefix = typeof req.body.prefix === "string" ? req.body.prefix.trim() : "";
@@ -171,7 +192,8 @@ function attachDashboard(client) {
     res.json({ ok: true, prefix });
   });
 
-  app.listen(API_PORT, () => console.log(`[Dashboard] API listening on port ${API_PORT}`));
+  const port = Number(process.env.PORT || 3000);
+  app.listen(port, () => console.log(`[Dashboard] API listening on port ${port}`));
 }
 
 module.exports = attachDashboard;
