@@ -1,6 +1,7 @@
 const {
   SlashCommandBuilder,
   PermissionFlagsBits,
+  MessageFlags,
   ChannelType,
   EmbedBuilder,
   VerificationLevel,
@@ -10,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const commands = [];
-const done = (content, ephemeral = true) => ({ content, ephemeral });
+const done = (content, ephemeral = true) => ({ content, flags: ephemeral ? MessageFlags.Ephemeral : undefined });
 const notesPath = path.join(__dirname, "../database/modnotes.json");
 function readNotes() {
   try { return JSON.parse(fs.readFileSync(notesPath, "utf8")); } catch { return {}; }
@@ -51,7 +52,7 @@ commands.push({
     .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
     .addIntegerOption(o => o.setName("page").setDescription("Page number").setMinValue(1)),
   async execute(i) {
-    await i.deferReply({ ephemeral: true });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
     const bans = await i.guild.bans.fetch();
     const page = i.options.getInteger("page") || 1;
     const pages = Math.max(1, Math.ceil(bans.size / 10));
@@ -327,7 +328,7 @@ commands.push({
     .addStringOption(o => o.setName("name").setDescription("Thread name").setRequired(true).setMaxLength(100)),
   async execute(i) {
     if (!i.channel?.send) return i.reply(done("Threads are not supported in this channel."));
-    await i.deferReply({ ephemeral: true });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
     const starter = await i.channel.send({ content: `Thread started by ${i.user}.`, allowedMentions: { users: [i.user.id] } });
     const thread = await starter.startThread({ name: i.options.getString("name"), reason: `Created by ${i.user.tag}` });
     return i.editReply(`Created ${thread}.`);
@@ -357,7 +358,7 @@ commands.push({
         { name: "Animated", value: emoji.animated ? "Yes" : "No", inline: true },
         { name: "Available", value: emoji.available ? "Yes" : "No", inline: true }
       );
-    return i.reply({ embeds: [embed], ephemeral: true });
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 });
 
