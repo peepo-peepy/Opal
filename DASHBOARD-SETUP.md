@@ -6,7 +6,7 @@ In the Opal repository, open **Settings → Pages** and choose **Deploy from a b
 The dashboard URL will be `https://peepo-peepy.github.io/Opal/`.
 
 ## 2. Dashboard API on Altare
-The dashboard API runs inside the existing Opal Node process. Set these environment variables in Altare:
+The dashboard API runs inside the existing Opal Node process. It uses a short-lived one-time OAuth exchange ticket and a signed browser session token, so it does not depend on third-party cookies. Set these environment variables in Altare:
 
 - `CLIENT_SECRET`: Discord application's OAuth2 client secret.
 - `DASHBOARD_ORIGIN`: `https://peepo-peepy.github.io` (origin only; no trailing slash or repository path).
