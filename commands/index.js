@@ -405,4 +405,6 @@ commands.push({
   }
 });
 
+commands.push(...require("./extra"));
+
 module.exports = commands;
