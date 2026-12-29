@@ -7,6 +7,7 @@ const CLIENT_ID = process.env.CLIENT_ID;
 const CLIENT_SECRET = process.env.CLIENT_SECRET;
 const REDIRECT_URI = process.env.DASHBOARD_REDIRECT_URI;
 const DASHBOARD_ORIGIN = process.env.DASHBOARD_ORIGIN;
+const DASHBOARD_URL = process.env.DASHBOARD_URL;
 const SESSION_SECRET = process.env.DASHBOARD_SESSION_SECRET;
 const settingsPath = path.join(__dirname, "database", "server-settings.json");
 const oauthStates = new Map();
@@ -57,7 +58,7 @@ function safeGuild(guild) {
 }
 
 function attachDashboard(client) {
-  if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI || !DASHBOARD_ORIGIN || !SESSION_SECRET) {
+  if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI || !DASHBOARD_ORIGIN || !DASHBOARD_URL || !SESSION_SECRET) {
     console.warn("[Dashboard] Missing one or more dashboard environment variables; dashboard API disabled.");
     return;
   }
@@ -121,7 +122,7 @@ function attachDashboard(client) {
         guilds: await guildResponse.json(),
         expires: Date.now() + 60 * 1000
       });
-      res.redirect(DASHBOARD_ORIGIN + "/?ticket=" + ticket);
+      res.redirect(DASHBOARD_URL + "?ticket=" + ticket);
     } catch (error) {
       console.error("[Dashboard OAuth]", error);
       res.status(500).send("Discord sign-in failed. Check the Opal dashboard configuration.");
