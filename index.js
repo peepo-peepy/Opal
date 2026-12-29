@@ -9,7 +9,7 @@ const {
 } = require("discord.js");
 
 const commands = require("./commands");
-const attachDashboard = require("./dashboard-api");
+const attachDashboard = require("./dashboard-api");\nconst { runPrefixCommand } = require("./prefix-commands");
 
 const { DISCORD_TOKEN, CLIENT_ID } = process.env;
 
@@ -58,7 +58,7 @@ async function start() {
   );
 
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds]
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
   });
 
   client.commands = new Collection(
@@ -103,7 +103,7 @@ async function start() {
     }
   });
 
-  client.on("error", error => {
+  client.on("messageCreate", message => {\n    runPrefixCommand(message, client).catch(error => {\n      console.error("[Prefix command handler]", error);\n    });\n  });\n\n  client.on("error", error => {
     console.error("[Discord client]", error);
   });
 
