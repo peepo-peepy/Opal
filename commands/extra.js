@@ -414,4 +414,44 @@ commands.push({
   }
 });
 
+
+// 51. /whereami
+commands.push({
+  data: new SlashCommandBuilder()
+    .setName("whereami")
+    .setDescription("Show the servers Opal is currently in.")
+    .setDefaultMemberPermissions(null)
+    .addIntegerOption(o => o.setName("page").setDescription("Page number").setMinValue(1)),
+  async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID) {
+      return i.reply(done("This command is only available to the bot owner."));
+    }
+
+    const guilds = [...i.client.guilds.cache.values()]
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const perPage = 15;
+    const pages = Math.max(1, Math.ceil(guilds.length / perPage));
+    const page = i.options.getInteger("page") || 1;
+
+    if (page > pages) {
+      return i.reply(done(`There are only ${pages} page(s).`));
+    }
+
+    const entries = guilds.slice((page - 1) * perPage, page * perPage);
+    const description = entries.map((guild, index) => {
+      const number = (page - 1) * perPage + index + 1;
+      return `**${number}. ${guild.name.replace(/([\\*_~`|])/g, "\\\\$1")}**\\nID: \`${guild.id}\` · Members: ${guild.memberCount ?? "Unknown"}`;
+    }).join("\\n\\n") || "Opal is not currently in any servers.";
+
+    const embed = new EmbedBuilder()
+      .setColor(0xA78BFA)
+      .setTitle("Where Opal is")
+      .setDescription(description)
+      .setFooter({ text: `Page ${page}/${pages} · ${guilds.length} server(s) total` });
+
+    return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+  }
+});
+
 module.exports = commands;
