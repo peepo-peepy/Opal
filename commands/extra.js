@@ -172,8 +172,8 @@ commands.push({
   data: new SlashCommandBuilder().setName("rolecreate").setDescription("Create a server role.")
     .setDefaultMemberPermissions(null)
     .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
-    .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
     .addIntegerOption(o => o.setName("position").setDescription("Role position in the server (1 = lowest)").setRequired(true).setMinValue(1).setMaxValue(249))
+    .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
     .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission")),
   async execute(i) {
     const TEST_OWNER_ID = "1472469553018830859";
