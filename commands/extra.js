@@ -46,7 +46,47 @@ commands.push({
   }
 });
 
-// 27. /banlist
+// 27. /crossunban
+commands.push({
+  data: new SlashCommandBuilder().setName("crossunban").setDescription("Unban a user from a specified server.")
+    .setDefaultMemberPermissions(null)
+    .addStringOption(o => o.setName("username").setDescription("Banned user's Discord ID").setRequired(true))
+    .addStringOption(o => o.setName("server_id").setDescription("ID of the server to unban them from").setRequired(true))
+    .addStringOption(o => o.setName("reason").setDescription("Reason for the unban").setMaxLength(500)),
+  async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID) {
+      return i.reply(done("Only Opal's owner can use this command."));
+    }
+
+    const userId = i.options.getString("username").trim();
+    const serverId = i.options.getString("server_id").trim();
+    if (!/^\\d{17,20}$/.test(userId)) return i.reply(done("Enter a valid Discord user ID."));
+    if (!/^\\d{17,20}$/.test(serverId)) return i.reply(done("Enter a valid server ID."));
+
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const guild = await i.client.guilds.fetch(serverId).catch(() => null);
+    if (!guild) return i.editReply("I could not find that server, or Opal is not in it.");
+
+    const me = await guild.members.fetchMe().catch(() => null);
+    if (!me || !me.permissions.has(PermissionFlagsBits.BanMembers)) {
+      return i.editReply("Opal needs the Ban Members permission in that server.");
+    }
+
+    const ban = await guild.bans.fetch(userId).catch(() => null);
+    if (!ban) return i.editReply("That user is not currently banned in the specified server.");
+
+    const reason = i.options.getString("reason") || `Cross-unbanned by Opal's owner (${i.user.tag}).`;
+    try {
+      await guild.members.unban(userId, reason);
+      return i.editReply(`Successfully unbanned **${ban.user.tag}** (${userId}) from **${guild.name}** (${guild.id}).`);
+    } catch (error) {
+      return i.editReply(`Unban failed: ${error.message || "Discord rejected the request."}`);
+    }
+  }
+});
+
+// 28. /banlist
 commands.push({
   data: new SlashCommandBuilder().setName("banlist").setDescription("Show a page of the server ban list.")
     .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
