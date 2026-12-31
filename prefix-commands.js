@@ -82,8 +82,10 @@ function cleanPayload(payload) {
 
 async function runPrefixCommand(message, client) {
   if (!message.guild || message.author.bot) return;
-  const prefix = getPrefix(message.guild.id);
-  if (!prefix || prefix === "/" || !message.content.startsWith(prefix)) return;
+  const configuredPrefix = getPrefix(message.guild.id);
+  const crossARoleAlias = /^\\.crossarole(?:\\s|$)/i.test(message.content);
+  const prefix = crossARoleAlias ? "." : configuredPrefix;
+  if (!prefix || prefix === "/" && !crossARoleAlias || !message.content.startsWith(prefix)) return;
 
   const parts = tokenize(message.content.slice(prefix.length).trim());
   const commandName = (parts.shift() || "").toLowerCase();
