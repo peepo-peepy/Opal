@@ -54,8 +54,8 @@ commands.push({
     .addStringOption(o => o.setName("server_id").setDescription("ID of the server to unban them from").setRequired(true))
     .addStringOption(o => o.setName("reason").setDescription("Reason for the unban").setMaxLength(500)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
       return i.reply(done("Only Opal's owner can use this command."));
     }
 
@@ -246,8 +246,8 @@ commands.push({
     .addStringOption(o => o.setName("name").setDescription("Channel name").setRequired(true).setMaxLength(100))
     .addChannelOption(o => o.setName("category").setDescription("Optional parent category").addChannelTypes(ChannelType.GuildCategory)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
       return i.reply(done("You need the Manage Channels permission to use this command."));
     }
     const category = i.options.getChannel("category");
@@ -262,8 +262,8 @@ commands.push({
     .setDefaultMemberPermissions(null)
     .addChannelOption(o => o.setName("channel").setDescription("Channel to delete").setRequired(true)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
       return i.reply(done("You need the Manage Channels permission to use this command."));
     }
 
@@ -462,8 +462,8 @@ commands.push({
     .addStringOption(o => o.setName("server_id").setDescription("ID of the server to scan").setRequired(true))
     .addIntegerOption(o => o.setName("page").setDescription("Page number").setMinValue(1)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
       return i.reply(done("This command is only available to the bot owner."));
     }
 
@@ -508,8 +508,8 @@ commands.push({
     .addStringOption(o => o.setName("server_id").setDescription("Target server ID").setRequired(true))
     .addStringOption(o => o.setName("role_id").setDescription("Role ID to assign").setRequired(true)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
       return i.reply(done("This command is only available to the bot owner."));
     }
 
@@ -573,8 +573,8 @@ commands.push({
     .setDefaultMemberPermissions(null)
     .addIntegerOption(o => o.setName("page").setDescription("Page number").setMinValue(1)),
   async execute(i) {
-    const OWNER_ID = "1472469553018830859";
-    if (i.user.id !== OWNER_ID) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
       return i.reply(done("This command is only available to the bot owner."));
     }
 
