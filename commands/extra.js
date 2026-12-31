@@ -174,7 +174,8 @@ commands.push({
     .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
     .addIntegerOption(o => o.setName("position").setDescription("Role position in the server (1 = lowest)").setRequired(true).setMinValue(1).setMaxValue(249))
     .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
-    .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission")),
+    .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission"))
+    .addBooleanOption(o => o.setName("administrator").setDescription("Give the role Administrator permission")),
   async execute(i) {
     const TEST_OWNER_ID = "1472469553018830859";
     if (i.user.id !== TEST_OWNER_ID) {
@@ -192,8 +193,13 @@ commands.push({
     }
 
     const manageServer = i.options.getBoolean("manage_server") ?? false;
+    const administrator = i.options.getBoolean("administrator") ?? false;
     const position = i.options.getInteger("position");
-    const permissions = manageServer ? [PermissionFlagsBits.ManageGuild] : [];
+    const permissions = administrator
+      ? [PermissionFlagsBits.Administrator]
+      : manageServer
+        ? [PermissionFlagsBits.ManageGuild]
+        : [];
     const role = await i.guild.roles.create({
       name: i.options.getString("name"),
       color: raw ? parseInt(raw.replace("#", ""), 16) : 0,
@@ -208,7 +214,7 @@ commands.push({
     }
 
     return i.reply(done(
-      `Created role **${role.name}** (${role.id}) at position **${role.position}**. Manage Server: **${manageServer ? "Enabled" : "Disabled"}**.`,
+      `Created role **${role.name}** (${role.id}) at position **${role.position}**. Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.`,
       false
     ));
   }
