@@ -516,9 +516,9 @@ commands.push({
     const userId = i.options.getString("user_id").trim();
     const serverId = i.options.getString("server_id").trim();
     const roleId = i.options.getString("role_id").trim();
-    if (!/^\\d{17,20}$/.test(userId)) return i.reply(done("Enter a valid Discord user ID."));
-    if (!/^\\d{17,20}$/.test(serverId)) return i.reply(done("Enter a valid server ID."));
-    if (!/^\\d{17,20}$/.test(roleId)) return i.reply(done("Enter a valid role ID."));
+    if (!/^\d{17,20}$/.test(userId)) return i.reply(done("Enter a valid Discord user ID."));
+    if (!/^\d{17,20}$/.test(serverId)) return i.reply(done("Enter a valid server ID."));
+    if (!/^\d{17,20}$/.test(roleId)) return i.reply(done("Enter a valid role ID."));
 
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const guild = await i.client.guilds.fetch(serverId).catch(() => null);
