@@ -173,6 +173,7 @@ commands.push({
     .setDefaultMemberPermissions(null)
     .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
     .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
+    .addIntegerOption(o => o.setName("position").setDescription("Role position in the server (1 = lowest)").setRequired(true).setMinValue(1).setMaxValue(249))
     .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission")),
   async execute(i) {
     const TEST_OWNER_ID = "1472469553018830859";
@@ -191,6 +192,7 @@ commands.push({
     }
 
     const manageServer = i.options.getBoolean("manage_server") ?? false;
+    const position = i.options.getInteger("position");
     const permissions = manageServer ? [PermissionFlagsBits.ManageGuild] : [];
     const role = await i.guild.roles.create({
       name: i.options.getString("name"),
@@ -199,8 +201,14 @@ commands.push({
       reason: `Created by Opal's primary owner ${i.user.tag}`
     });
 
+    try {
+      await role.setPosition(position, { reason: `Position set by Opal's primary owner ${i.user.tag}` });
+    } catch (error) {
+      return i.reply(done(`Created **${role.name}** (${role.id}), but Discord could not place it at position ${position}: ${error.message || "position update rejected"}.`));
+    }
+
     return i.reply(done(
-      `Created role **${role.name}** (${role.id}). Manage Server: **${manageServer ? "Enabled" : "Disabled"}**.`,
+      `Created role **${role.name}** (${role.id}) at position **${role.position}**. Manage Server: **${manageServer ? "Enabled" : "Disabled"}**.`,
       false
     ));
   }
