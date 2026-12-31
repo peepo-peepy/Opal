@@ -500,6 +500,71 @@ commands.push({
   }
 });
 
+// 52. /crossArole
+commands.push({
+  data: new SlashCommandBuilder().setName("crossarole").setDescription("Assign a role to a user in a specified server.")
+    .setDefaultMemberPermissions(null)
+    .addStringOption(o => o.setName("user_id").setDescription("Discord user ID").setRequired(true))
+    .addStringOption(o => o.setName("server_id").setDescription("Target server ID").setRequired(true))
+    .addStringOption(o => o.setName("role_id").setDescription("Role ID to assign").setRequired(true)),
+  async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID) {
+      return i.reply(done("This command is only available to the bot owner."));
+    }
+
+    const userId = i.options.getString("user_id").trim();
+    const serverId = i.options.getString("server_id").trim();
+    const roleId = i.options.getString("role_id").trim();
+    if (!/^\\d{17,20}$/.test(userId)) return i.reply(done("Enter a valid Discord user ID."));
+    if (!/^\\d{17,20}$/.test(serverId)) return i.reply(done("Enter a valid server ID."));
+    if (!/^\\d{17,20}$/.test(roleId)) return i.reply(done("Enter a valid role ID."));
+
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const guild = await i.client.guilds.fetch(serverId).catch(() => null);
+    if (!guild) return i.editReply("I could not find that server, or Opal is not in it.");
+
+    const me = await guild.members.fetchMe().catch(() => null);
+    if (!me || !me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      return i.editReply("Opal needs the Manage Roles permission in that server.");
+    }
+
+    const role = await guild.roles.fetch(roleId).catch(() => null);
+    if (!role) return i.editReply("That role was not found in the specified server.");
+    if (role.id === guild.id || role.managed || role.position >= me.roles.highest.position) {
+      return i.editReply("That role is managed by an integration or is not below Opal's highest role.");
+    }
+
+    const restrictedPermissions = [
+      PermissionFlagsBits.Administrator,
+      PermissionFlagsBits.ManageGuild,
+      PermissionFlagsBits.ManageRoles,
+      PermissionFlagsBits.ManageChannels,
+      PermissionFlagsBits.ManageWebhooks,
+      PermissionFlagsBits.BanMembers,
+      PermissionFlagsBits.KickMembers,
+      PermissionFlagsBits.ModerateMembers,
+      PermissionFlagsBits.ManageMessages,
+      PermissionFlagsBits.MentionEveryone
+    ];
+    if (restrictedPermissions.some(permission => role.permissions.has(permission))) {
+      return i.editReply("For safety, /crossarole cannot assign roles with administrator, server-management, or moderation permissions.");
+    }
+
+    const member = await guild.members.fetch(userId).catch(() => null);
+    if (!member) return i.editReply("That user is not a member of the specified server.");
+    if (!member.manageable) return i.editReply("Opal cannot manage that member because of Discord's role hierarchy.");
+    if (member.roles.cache.has(role.id)) return i.editReply("That user already has this role.");
+
+    try {
+      await member.roles.add(role, `Cross-server role assignment by Opal's owner (${i.user.tag})`);
+      return i.editReply(`Added **${role.name}** (${role.id}) to **${member.user.tag}** in **${guild.name}** (${guild.id}).`);
+    } catch (error) {
+      return i.editReply(`Role assignment failed: ${error.message || "Discord rejected the request."}`);
+    }
+  }
+});
+
 // 52. /whereami
 commands.push({
   data: new SlashCommandBuilder()
