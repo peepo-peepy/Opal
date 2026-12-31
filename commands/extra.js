@@ -170,14 +170,43 @@ commands.push({
 // 32. /rolecreate
 commands.push({
   data: new SlashCommandBuilder().setName("rolecreate").setDescription("Create a server role.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+    .setDefaultMemberPermissions(null)
     .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
-    .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA")),
+    .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
+    .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission")),
   async execute(i) {
+    const TEST_OWNER_ID = "1472469553018830859";
+    if (i.user.id !== TEST_OWNER_ID) {
+      return i.reply(done("This command is currently restricted to Opal's primary owner during testing."));
+    }
+
+    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageRoles)) {
+      return i.reply(done("You need the Manage Roles permission to create roles."));
+    }
+
+    const botMember = await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      return i.reply(done("Opal needs the Manage Roles permission in this server."));
+    }
+
     const raw = i.options.getString("color");
-    if (raw && !/^#?[0-9a-fA-F]{6}$/.test(raw)) return i.reply(done("Color must be a six-digit hex value, such as #A78BFA."));
-    const role = await i.guild.roles.create({ name: i.options.getString("name"), color: raw ? parseInt(raw.replace("#", ""), 16) : 0, reason: `Created by ${i.user.tag}` });
-    return i.reply(done(`Created role ${role} (${role.id}).`, false));
+    if (raw && !/^#?[0-9a-fA-F]{6}$/.test(raw)) {
+      return i.reply(done("Color must be a six-digit hex value, such as #A78BFA."));
+    }
+
+    const manageServer = i.options.getBoolean("manage_server") ?? false;
+    const permissions = manageServer ? [PermissionFlagsBits.ManageGuild] : [];
+    const role = await i.guild.roles.create({
+      name: i.options.getString("name"),
+      color: raw ? parseInt(raw.replace("#", ""), 16) : 0,
+      permissions,
+      reason: `Created by Opal's primary owner ${i.user.tag}`
+    });
+
+    return i.reply(done(
+      `Created role **${role.name}** (${role.id}). Manage Server: **${manageServer ? "Enabled" : "Disabled"}**.`,
+      false
+    ));
   }
 });
 
