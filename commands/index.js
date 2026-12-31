@@ -395,14 +395,14 @@ commands.push({
   data: new SlashCommandBuilder().setName("help").setDescription("Show Opal's command list."),
   async execute(i) {
     const embed = new EmbedBuilder().setColor(0xA78BFA).setTitle("Opal Commands")
-      .setDescription("53 slash commands for server administration, moderation, and information.")
+      .setDescription("54 commands for server administration, moderation, and information.")
       .addFields(
         { name: "Moderation", value: "`/ban` · `/kick` · `/timeout` · `/untimeout` · `/warn` · `/warnings` · `/clearwarnings` · `/purge`" },
         { name: "Channel & roles", value: "`/slowmode` · `/lock` · `/unlock` · `/addrole` · `/removerole` · `/nickname`" },
         { name: "Community", value: "`/announce` · `/poll` · `/say`" },
         { name: "Information", value: "`/ping` · `/serverinfo` · `/userinfo` · `/avatar` · `/roleinfo` · `/channelinfo` · `/botinfo` · `/membercount` · `/emojiinfo` · `/help`" },
         { name: "Advanced moderation", value: "`/unban` · `/crossunban` · `/banlist` · `/softban` · `/modnote` · `/modnotes` · `/clearmodnotes`" },
-        { name: "Role management", value: "`/rolescan` · `/crossarole` · `/rolecreate` · `/roledelete` · `/rolecolor` · `/rolehoist` · `/rolementionable`" },
+        { name: "Role management", value: "`/rolescan` · `.crossarole` · `/rolecreate` · `/roledelete` · `/rolecolor` · `/rolehoist` · `/rolementionable`" },
         { name: "Channel & server setup", value: "`/channelcreate` · `/channeldelete` · `/channelrename` · `/channeltopic` · `/channelclone` · `/categorycreate` · `/pin` · `/unpin` · `/threadcreate` · `/invite` · `/verification` · `/notifications`" }
       ).setFooter({ text: "Opal Administration" });
     return i.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
