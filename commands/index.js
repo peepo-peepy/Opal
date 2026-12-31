@@ -144,17 +144,68 @@ commands.push({
   }
 });
 
-// 8. /purge
+// 8. /purge — delete only Opal's messages; bot owners only
 commands.push({
-  data: new SlashCommandBuilder().setName("purge").setDescription("Bulk-delete recent messages.")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-    .addIntegerOption(o => o.setName("amount").setDescription("Number of messages, 1–100").setMinValue(1).setMaxValue(100).setRequired(true)),
+  data: new SlashCommandBuilder()
+    .setName("purge")
+    .setDescription("Delete Opal's own messages from this channel.")
+    .setDefaultMemberPermissions(null),
   async execute(i) {
-    if (!i.channel || !i.channel.isTextBased() || !i.channel.bulkDelete) return i.reply(done("This channel does not support bulk deletion."));
-    const amount = i.options.getInteger("amount");
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
+      return i.reply(done("Only Opal's bot owners can use this command."));
+    }
+    if (!i.guild || !i.channel?.isTextBased() || !i.channel.messages?.fetch) {
+      return i.reply(done("This command only works in a server text channel."));
+    }
+
+    const botMember = await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember?.permissionsIn(i.channel).has(PermissionFlagsBits.ManageMessages)) {
+      return i.reply(done("Opal needs the Manage Messages permission in this channel."));
+    }
+
     await i.deferReply({ flags: MessageFlags.Ephemeral });
-    const deleted = await i.channel.bulkDelete(amount, true);
-    return i.editReply(`🧹 Deleted ${deleted.size} recent message(s). Messages older than 14 days are skipped by Discord.`);
+    let before;
+    let deleted = 0;
+
+    try {
+      while (true) {
+        const page = await i.channel.messages.fetch({
+          limit: 100,
+          ...(before ? { before } : {})
+        });
+        if (!page.size) break;
+
+        const ownMessages = [...page.values()].filter(message =>
+          message.author.id === i.client.user.id
+        );
+        const recent = ownMessages.filter(message =>
+          Date.now() - message.createdTimestamp < 14 * 24 * 60 * 60 * 1000
+        );
+        const old = ownMessages.filter(message =>
+          Date.now() - message.createdTimestamp >= 14 * 24 * 60 * 60 * 1000
+        );
+
+        if (recent.length === 1) {
+          await recent[0].delete().catch(() => null);
+          if (recent[0].deleted) deleted++;
+        } else if (recent.length > 1) {
+          const removed = await i.channel.bulkDelete(recent, true);
+          deleted += removed.size;
+        }
+
+        for (const message of old) {
+          await message.delete().then(() => { deleted++; }).catch(() => {});
+        }
+
+        before = page.last().id;
+        if (page.size < 100) break;
+      }
+
+      return i.editReply(`Finished. Deleted ${deleted} message(s) sent by Opal.`);
+    } catch (error) {
+      return i.editReply(`Purge stopped after deleting ${deleted} Opal message(s): ${error.message || "Discord rejected the request."}`);
+    }
   }
 });
 
