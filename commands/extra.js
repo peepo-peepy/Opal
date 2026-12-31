@@ -180,10 +180,6 @@ commands.push({
       return i.reply(done("This command is currently restricted to Opal's primary owner during testing."));
     }
 
-    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageRoles)) {
-      return i.reply(done("You need the Manage Roles permission to create roles."));
-    }
-
     const botMember = await i.guild.members.fetchMe().catch(() => null);
     if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
       return i.reply(done("Opal needs the Manage Roles permission in this server."));
