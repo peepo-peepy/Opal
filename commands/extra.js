@@ -455,7 +455,52 @@ commands.push({
 });
 
 
-// 51. /whereami
+// 51. /rolescan
+commands.push({
+  data: new SlashCommandBuilder().setName("rolescan").setDescription("List every role and role ID in a specified server.")
+    .setDefaultMemberPermissions(null)
+    .addStringOption(o => o.setName("server_id").setDescription("ID of the server to scan").setRequired(true))
+    .addIntegerOption(o => o.setName("page").setDescription("Page number").setMinValue(1)),
+  async execute(i) {
+    const OWNER_ID = "1472469553018830859";
+    if (i.user.id !== OWNER_ID) {
+      return i.reply(done("This command is only available to the bot owner."));
+    }
+
+    const serverId = i.options.getString("server_id").trim();
+    if (!/^[0-9]{17,20}$/.test(serverId)) {
+      return i.reply(done("Enter a valid server ID."));
+    }
+
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const guild = await i.client.guilds.fetch(serverId).catch(() => null);
+    if (!guild) return i.editReply("I could not find that server, or Opal is not in it.");
+
+    const roles = await guild.roles.fetch().catch(() => null);
+    if (!roles) return i.editReply("I could not retrieve roles. Check Opal's server access and try again.");
+
+    const sorted = [...roles.values()].sort((a, b) => b.position - a.position || a.name.localeCompare(b.name));
+    const perPage = 15;
+    const pages = Math.max(1, Math.ceil(sorted.length / perPage));
+    const page = i.options.getInteger("page") || 1;
+    if (page > pages) return i.editReply(\`There are only \${pages} page(s) for this server.\`);
+
+    const entries = sorted.slice((page - 1) * perPage, page * perPage);
+    const description = entries.map((role, index) => {
+      const number = (page - 1) * perPage + index + 1;
+      return \`**\${number}. \${role.name}**\\nID: \\\`\${role.id}\\\`\`;
+    }).join("\\n\\n") || "No roles were found.";
+
+    const embed = new EmbedBuilder()
+      .setColor(0xA78BFA)
+      .setTitle(\`Role scan — \${guild.name}\`)
+      .setDescription(description)
+      .setFooter({ text: \`Page \${page}/\${pages} · \${sorted.length} role(s) · Server ID: \${guild.id}\` });
+    return i.editReply({ embeds: [embed] });
+  }
+});
+
+// 52. /whereami
 commands.push({
   data: new SlashCommandBuilder()
     .setName("whereami")
