@@ -30,6 +30,65 @@ async function moderatorCanManage(i, member) {
     moderator.roles.highest.comparePositionTo(member.roles.highest) > 0) && member.manageable;
 }
 
+// /purge — delete only messages authored by Opal in the current channel
+commands.push({
+  data: new SlashCommandBuilder()
+    .setName("purge")
+    .setDescription("Delete Opal's own messages from this channel.")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
+  async execute(i) {
+    if (!i.guild || !i.channel?.messages?.fetch) {
+      return i.reply(done("This command only works in a server text channel."));
+    }
+    if (!i.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+      return i.reply(done("You need the Manage Messages permission to use this command."));
+    }
+
+    const botMember = await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember?.permissionsIn(i.channel).has(PermissionFlagsBits.ManageMessages)) {
+      return i.reply(done("Opal needs the Manage Messages permission in this channel."));
+    }
+
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    let before;
+    let deleted = 0;
+    const ownMessages = [];
+
+    try {
+      while (true) {
+        const page = await i.channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+        if (!page.size) break;
+        for (const message of page.values()) {
+          if (message.author.id === i.client.user.id) ownMessages.push(message);
+        }
+        before = page.last().id;
+        if (page.size < 100) break;
+      }
+
+      const recent = ownMessages.filter(message => Date.now() - message.createdTimestamp < 14 * 24 * 60 * 60 * 1000);
+      const old = ownMessages.filter(message => Date.now() - message.createdTimestamp >= 14 * 24 * 60 * 60 * 1000);
+
+      for (let index = 0; index < recent.length; index += 100) {
+        const batch = recent.slice(index, index + 100);
+        if (batch.length === 1) {
+          await batch[0].delete();
+          deleted++;
+        } else {
+          const result = await i.channel.bulkDelete(batch, true);
+          deleted += result.size;
+        }
+      }
+      for (const message of old) {
+        await message.delete().then(() => { deleted++; }).catch(() => {});
+      }
+
+      return i.editReply({ content: `Deleted ${deleted} of Opal's messages.` });
+    } catch (error) {
+      return i.editReply({ content: `Purge stopped after deleting ${deleted} message(s): ${error.message || "Discord rejected the request."}` });
+    }
+  }
+});
+
 // 26. /unban
 commands.push({
   data: new SlashCommandBuilder().setName("unban").setDescription("Remove a user's server ban.")
