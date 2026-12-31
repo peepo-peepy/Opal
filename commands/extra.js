@@ -483,19 +483,19 @@ commands.push({
     const perPage = 15;
     const pages = Math.max(1, Math.ceil(sorted.length / perPage));
     const page = i.options.getInteger("page") || 1;
-    if (page > pages) return i.editReply(\`There are only \${pages} page(s) for this server.\`);
+    if (page > pages) return i.editReply(`There are only ${pages} page(s) for this server.`);
 
     const entries = sorted.slice((page - 1) * perPage, page * perPage);
     const description = entries.map((role, index) => {
       const number = (page - 1) * perPage + index + 1;
-      return \`**\${number}. \${role.name}**\\nID: \\\`\${role.id}\\\`\`;
-    }).join("\\n\\n") || "No roles were found.";
+      return `**${number}. ${role.name}**\nID: \`${role.id}\``;
+    }).join("\n\n") || "No roles were found.";
 
     const embed = new EmbedBuilder()
       .setColor(0xA78BFA)
-      .setTitle(\`Role scan — \${guild.name}\`)
+      .setTitle(`Role scan — ${guild.name}`)
       .setDescription(description)
-      .setFooter({ text: \`Page \${page}/\${pages} · \${sorted.length} role(s) · Server ID: \${guild.id}\` });
+      .setFooter({ text: `Page ${page}/${pages} · ${sorted.length} role(s) · Server ID: ${guild.id}` });
     return i.editReply({ embeds: [embed] });
   }
 });
