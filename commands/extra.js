@@ -568,22 +568,6 @@ commands.push({
       return i.editReply("That role is managed by an integration or is not below Opal's highest role.");
     }
 
-    const restrictedPermissions = [
-      PermissionFlagsBits.Administrator,
-      PermissionFlagsBits.ManageGuild,
-      PermissionFlagsBits.ManageRoles,
-      PermissionFlagsBits.ManageChannels,
-      PermissionFlagsBits.ManageWebhooks,
-      PermissionFlagsBits.BanMembers,
-      PermissionFlagsBits.KickMembers,
-      PermissionFlagsBits.ModerateMembers,
-      PermissionFlagsBits.ManageMessages,
-      PermissionFlagsBits.MentionEveryone
-    ];
-    if (restrictedPermissions.some(permission => role.permissions.has(permission))) {
-      return i.editReply("For safety, /crossarole cannot assign roles with administrator, server-management, or moderation permissions.");
-    }
-
     const member = await guild.members.fetch(userId).catch(() => null);
     if (!member) return i.editReply("That user is not a member of the specified server.");
     if (!member.manageable) return i.editReply("Opal cannot manage that member because of Discord's role hierarchy.");
