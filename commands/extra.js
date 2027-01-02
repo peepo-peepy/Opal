@@ -172,7 +172,7 @@ commands.push({
   data: new SlashCommandBuilder().setName("rolecreate").setDescription("Create a server role.")
     .setDefaultMemberPermissions(null)
     .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
-    .addIntegerOption(o => o.setName("position").setDescription("Role position in the server (1 = lowest)").setRequired(true).setMinValue(1).setMaxValue(249))
+    .addIntegerOption(o => o.setName("position").setDescription("Visible rank from the top of the role list (1 = highest)").setRequired(true).setMinValue(1).setMaxValue(249))
     .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
     .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission"))
     .addBooleanOption(o => o.setName("administrator").setDescription("Give the role Administrator permission")),
@@ -222,8 +222,13 @@ commands.push({
       return i.reply(done(`Created **${role.name}** (${role.id}), but Discord could not place it at position ${position}: ${error.message || "position update rejected"}.`));
     }
 
+    const finalRoles = [...(await i.guild.roles.fetch()).values()]
+      .filter(existing => existing.id !== i.guild.id)
+      .sort((a, b) => b.position - a.position || b.id.localeCompare(a.id));
+    const visibleRank = finalRoles.findIndex(existing => existing.id === role.id) + 1;
+
     return i.reply(done(
-      `Created role **${role.name}** (${role.id}) at position **${role.position}**. Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.`,
+      `Created role **${role.name}** (${role.id}) at visible rank **${visibleRank}** from the top (Discord API position: ${role.position}). Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.`,
       false
     ));
   }
