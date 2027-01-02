@@ -30,20 +30,41 @@ function done(text, ephemeral = true) {
 }
 const commands = [];
 
-// 1. /ban
+// 1. /ban — find a server member by exact Discord username
 commands.push({
-  data: new SlashCommandBuilder().setName("ban").setDescription("Ban a member from this server.")
+  data: new SlashCommandBuilder().setName("ban").setDescription("Ban a server member by their exact username.")
     .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
-    .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
-    .addStringOption(o => o.setName("reason").setDescription("Reason for the ban").setMaxLength(500)),
+    .addStringOption(o => o.setName("username").setDescription("Exact Discord username (not display name)").setRequired(true).setMaxLength(32)),
   async execute(i) {
-    const user = i.options.getUser("user");
-    const reason = i.options.getString("reason") || "No reason provided";
-    const member = await i.guild.members.fetch(user.id).catch(() => null);
-    if (user.id === i.user.id || user.id === i.client.user.id || (member && !(await canActOn(i, member))))
+    const username = i.options.getString("username").trim();
+    if (!username) return i.reply(done("Enter the member's exact Discord username."));
+    if (username.includes("#")) return i.reply(done("Use the current username without a discriminator (for example, username)."));
+
+    const matches = await i.guild.members.search({ query: username, limit: 100 }).catch(() => null);
+    if (!matches) return i.reply(done("I couldn't search this server's members. Check Opal's access and try again."));
+
+    const exactMatches = [...matches.values()].filter(member =>
+      member.user.username.toLowerCase() === username.toLowerCase()
+    );
+    if (exactMatches.length === 0) {
+      return i.reply(done("No server member with that exact username was found. Display names are not searchable by this command."));
+    }
+    if (exactMatches.length > 1) {
+      return i.reply(done("More than one member matched that username. Use a unique username or a user-ID-based command instead."));
+    }
+
+    const member = exactMatches[0];
+    if (member.id === i.user.id || member.id === i.client.user.id || !(await canActOn(i, member))) {
       return i.reply(done("That member cannot be banned due to self-targeting or role hierarchy."));
-    await i.guild.members.ban(user.id, { reason: `${reason} | Moderator: ${i.user.tag}` });
-    return i.reply(done(`🔨 Banned **${user.tag}**. Reason: ${reason}`, false));
+    }
+
+    const botMember = await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember?.permissions.has(PermissionFlagsBits.BanMembers) || !member.bannable) {
+      return i.reply(done("Opal needs Ban Members permission and a role hierarchy high enough to ban that member."));
+    }
+
+    await i.guild.members.ban(member.id, { reason: `Banned by ${i.user.tag} using username lookup` });
+    return i.reply(done(`🔨 Banned **${member.user.tag}** (username: ${member.user.username}).`, false));
   }
 });
 
