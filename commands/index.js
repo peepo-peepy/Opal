@@ -263,7 +263,7 @@ commands.push({
 
 // 13. /removerole
 commands.push({
-  data: new SlashCommandBuilder().setName("removerole").setDescription("Remove a role from a member.")
+  data: new SlashCommandBuilder().setName("removememberrole").setDescription("Remove a role from a member.")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
     .addUserOption(o => o.setName("user").setDescription("Member").setRequired(true))
     .addRoleOption(o => o.setName("role").setDescription("Role to remove").setRequired(true)),
