@@ -220,7 +220,77 @@ commands.push({
   }
 });
 
-// 33. /roledelete
+// 33. /crosscreater — create the same role in multiple servers
+commands.push({
+  data: new SlashCommandBuilder().setName("crosscreater").setDescription("Create the same role across selected servers.")
+    .setDefaultMemberPermissions(null)
+    .addStringOption(o => o.setName("server_ids").setDescription("Comma-separated server IDs (up to 10)").setRequired(true).setMaxLength(200))
+    .addStringOption(o => o.setName("name").setDescription("Role name").setRequired(true).setMaxLength(100))
+    .addIntegerOption(o => o.setName("position").setDescription("Role position in each server (1 = lowest)").setRequired(true).setMinValue(1).setMaxValue(249))
+    .addStringOption(o => o.setName("color").setDescription("Hex color, for example #A78BFA"))
+    .addBooleanOption(o => o.setName("manage_server").setDescription("Give the role Manage Server permission"))
+    .addBooleanOption(o => o.setName("administrator").setDescription("Give the role Administrator permission")),
+  async execute(i) {
+    const TEST_OWNER_ID = "1472469553018830859";
+    if (i.user.id !== TEST_OWNER_ID) {
+      return i.reply(done("This command is currently restricted to Opal's primary owner during testing."));
+    }
+
+    const rawIds = i.options.getString("server_ids");
+    const serverIds = [...new Set(rawIds.split(",").map(id => id.trim()).filter(Boolean))];
+    if (!serverIds.length || serverIds.length > 10 || serverIds.some(id => !/^\\d{17,20}$/.test(id))) {
+      return i.reply(done("Provide 1–10 valid server IDs, separated by commas."));
+    }
+
+    const raw = i.options.getString("color");
+    if (raw && !/^#?[0-9a-fA-F]{6}$/.test(raw)) {
+      return i.reply(done("Color must be a six-digit hex value, such as #A78BFA."));
+    }
+
+    const manageServer = i.options.getBoolean("manage_server") ?? false;
+    const administrator = i.options.getBoolean("administrator") ?? false;
+    const position = i.options.getInteger("position");
+    const permissions = administrator
+      ? [PermissionFlagsBits.Administrator]
+      : manageServer
+        ? [PermissionFlagsBits.ManageGuild]
+        : [];
+
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const results = [];
+
+    for (const serverId of serverIds) {
+      try {
+        const guild = await i.client.guilds.fetch(serverId);
+        const botMember = await guild.members.fetchMe();
+        if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+          results.push(`❌ ${serverId}: Opal lacks Manage Roles.`);
+          continue;
+        }
+
+        const role = await guild.roles.create({
+          name: i.options.getString("name"),
+          color: raw ? parseInt(raw.replace("#", ""), 16) : 0,
+          permissions,
+          reason: `Created by Opal's primary owner ${i.user.tag}`
+        });
+
+        try {
+          await role.setPosition(position, { reason: `Position set by Opal's primary owner ${i.user.tag}` });
+          results.push(`✅ ${guild.name}: **${role.name}** (${role.id}), position ${role.position}.`);
+        } catch (error) {
+          results.push(`⚠️ ${guild.name}: created **${role.name}** (${role.id}), but position failed: ${error.message || "Discord rejected the position update"}.`);
+        }
+      } catch (error) {
+        results.push(`❌ ${serverId}: ${error.message || "Could not create the role"}.`);
+      }
+    }
+
+    return i.editReply(`Cross-create finished. Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.\\n\\n${results.join("\\n")}`);
+  }
+});
+
+// 34. /roledelete
 commands.push({
   data: new SlashCommandBuilder().setName("roledelete").setDescription("Delete a server role.")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
