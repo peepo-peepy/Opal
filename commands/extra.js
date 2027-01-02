@@ -208,7 +208,16 @@ commands.push({
     });
 
     try {
-      await role.setPosition(position, { reason: `Position set by Opal's primary owner ${i.user.tag}` });
+      const orderedRoles = [...(await i.guild.roles.fetch()).values()]
+        .filter(existing => existing.id !== i.guild.id && existing.id !== role.id)
+        .sort((a, b) => b.position - a.position);
+      if (position > orderedRoles.length + 1) {
+        return i.reply(done(`Created **${role.name}**, but the requested rank is outside this server's role hierarchy.`));
+      }
+      const targetRole = orderedRoles[position - 1];
+      if (targetRole) {
+        await role.setPosition(targetRole.position, { reason: `Placed at visible role rank ${position} by ${i.user.tag}` });
+      }
     } catch (error) {
       return i.reply(done(`Created **${role.name}** (${role.id}), but Discord could not place it at position ${position}: ${error.message || "position update rejected"}.`));
     }
