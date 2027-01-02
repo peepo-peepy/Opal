@@ -318,6 +318,38 @@ commands.push({
   }
 });
 
+// /removerole — bot-owner-only role deletion
+commands.push({
+  data: new SlashCommandBuilder().setName("removerole").setDescription("Delete a role from this server.")
+    .setDefaultMemberPermissions(null)
+    .addRoleOption(o => o.setName("role").setDescription("Role to delete").setRequired(true)),
+  async execute(i) {
+    const OWNER_IDS = ["1472469553018830859", "1585164363298377839"];
+    if (!OWNER_IDS.includes(i.user.id)) {
+      return i.reply(done("This command is only available to the bot owner."));
+    }
+
+    const role = i.options.getRole("role");
+    const botMember = await i.guild.members.fetchMe().catch(() => null);
+    if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      return i.reply(done("Opal needs the Manage Roles permission in this server."));
+    }
+
+    if (role.id === i.guild.id || role.managed || role.position >= botMember.roles.highest.position) {
+      return i.reply(done("Opal cannot delete that role because it is managed or at/above Opal's highest role."));
+    }
+
+    try {
+      const roleName = role.name;
+      const roleId = role.id;
+      await role.delete(`Deleted by Opal owner ${i.user.tag}`);
+      return i.reply(done(`Deleted role **${roleName}** (${roleId}).`, false));
+    } catch (error) {
+      return i.reply(done(`Role deletion failed: ${error.message || "Discord rejected the request."}`));
+    }
+  }
+});
+
 // 34. /rolecolor
 commands.push({
   data: new SlashCommandBuilder().setName("rolecolor").setDescription("Change a role's color.")
