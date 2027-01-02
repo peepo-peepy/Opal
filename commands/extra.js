@@ -238,7 +238,7 @@ commands.push({
 
     const rawIds = i.options.getString("server_ids");
     const serverIds = [...new Set(rawIds.split(",").map(id => id.trim()).filter(Boolean))];
-    if (!serverIds.length || serverIds.length > 10 || serverIds.some(id => !/^\\d{17,20}$/.test(id))) {
+    if (!serverIds.length || serverIds.length > 10 || serverIds.some(id => !/^\d{17,20}$/.test(id))) {
       return i.reply(done("Provide 1–10 valid server IDs, separated by commas."));
     }
 
@@ -286,7 +286,7 @@ commands.push({
       }
     }
 
-    return i.editReply(`Cross-create finished. Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.\\n\\n${results.join("\\n")}`);
+    return i.editReply(`Cross-create finished. Manage Server: **${manageServer && !administrator ? "Enabled" : "Disabled"}**. Administrator: **${administrator ? "Enabled" : "Disabled"}**.\n\n${results.join("\n")}`);
   }
 });
 
@@ -684,8 +684,8 @@ commands.push({
     const entries = guilds.slice((page - 1) * perPage, page * perPage);
     const description = entries.map((guild, index) => {
       const number = (page - 1) * perPage + index + 1;
-      return `**${number}. ${guild.name.replace(/([\\*_~`|])/g, "\\\\$1")}**\\nID: \`${guild.id}\` · Members: ${guild.memberCount ?? "Unknown"}`;
-    }).join("\\n\\n") || "Opal is not currently in any servers.";
+      return `**${number}. ${guild.name.replace(/([\\*_~`|])/g, "\\\\$1")}**\nID: \`${guild.id}\` · Members: ${guild.memberCount ?? "Unknown"}`;
+    }).join("\n\n") || "Opal is not currently in any servers.";
 
     const embed = new EmbedBuilder()
       .setColor(0xA78BFA)
